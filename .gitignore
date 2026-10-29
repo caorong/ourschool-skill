@@ -1,0 +1,7 @@
+node_modules/
+outputs/
+work/
+session.json
+session.json.*
+*.curl
+*.curl.txt

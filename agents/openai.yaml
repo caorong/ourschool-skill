@@ -1,0 +1,4 @@
+interface:
+  display_name: "ourschool"
+  short_description: "查询汇总作业与附件，支持 cURL 导入、短信登录和本地 session 保存"
+  default_prompt: "使用 $ourschool 汇总最近七天的作业，按日期和学科排列，保留老师原始要求及附件入口。"
