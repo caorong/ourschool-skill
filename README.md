@@ -1,198 +1,147 @@
 # ourschool
 
-Our School 家长端作业助手，可作为 AI skill 使用，也可直接通过命令行查询。支持导入网页登录后的 cURL、交互式短信登录和本地 session 保存，登录后可持续查询孩子的作业。
+Our School 家长端作业助手，方便用 AI 提取老师给孩子布置的作业。可作为 AI skill 使用，也可直接通过命令行查询。
 
 ## 功能
 
-- 按日期和学科汇总作业，保留老师原文、页码、题号、截止时间及补充说明。
-- 查看全部、未完成或需要订正的作业，按标题关键词搜索。
-- 获取作业详情及附件链接，按日期范围导出 HTML 和 JSON。
-- 保存和复用登录 session，查看账号绑定的孩子并切换。
+- 按发布日期或截止日期汇总作业，保留老师原文、截止时间及补充说明。
+- 下载图片等附件，供支持看图的 AI 读取其中的作业要求。
+- 查看未完成或需要订正的作业，按标题关键词搜索。
+- 导出 Markdown、HTML 和 JSON；读取失败或日期不明的作业会明确列出。
+- 保存登录 session，支持多个孩子切换。
 
-作业操作仅支持读取，不支持提交、发布、删除作业或给老师发送消息。附件保留链接，不自动下载、识别图片文字或转写音视频。
+仅支持读取，不提交、发布、删除作业，也不给老师发送消息。
 
-## 快速开始
+## 新手指南
 
-需要 **Node.js 22 或更新版本**，以及可使用 Our School 的家长账号。以下命令均在项目根目录执行：
+按顺序做完三步即可，之后每天直接问 AI。需要在**电脑**上使用，手机 App 或网页版聊天无法运行。
+
+### 第 1 步：安装 Node.js
+
+打开 [nodejs.org](https://nodejs.org/)，下载 LTS 版本，一路点“下一步”。已安装的话，确认版本是 22 或更高。
+
+### 第 2 步：把 skill 装到你用的 AI 工具
+
+先打开终端：Mac 按 `Command + 空格`，搜索“终端”；Windows 在开始菜单搜索“PowerShell”。然后按你用的工具，复制对应命令，粘贴后回车。Mac 和 Windows 命令相同。
+
+| 你用的工具 | 安装方式 | 在对话里怎么调用 |
+|---|---|---|
+| Claude Code | 命令 A | `/ourschool 今天有什么作业` |
+| Codex | 命令 B | `$ourschool 今天有什么作业` |
+| Antigravity（`agy`） | 命令 B | `/ourschool 今天有什么作业` |
+| DeepSeek Harness | 命令 B | `/ourschool 今天有什么作业` |
+| WorkBuddy | 在界面中上传，见下方 | 用 ourschool 技能查一下今天的作业 |
+
+**命令 A**：Claude Code
 
 ```sh
-node --version
+git clone https://github.com/caorong/ourschool.git "$HOME/.claude/skills/ourschool"
+```
+
+**命令 B**：Codex、Antigravity、DeepSeek Harness 共用，装一次三个都能用
+
+```sh
+git clone https://github.com/caorong/ourschool.git "$HOME/.agents/skills/ourschool"
+```
+
+**WorkBuddy**：
+
+1. [下载 ZIP 压缩包](https://github.com/caorong/ourschool/archive/refs/heads/main.zip)。
+2. 在 WorkBuddy 左侧点“专家·技能·连接器”，切换到“技能”。
+3. 点“添加技能”→“上传技能”，选择刚下载的压缩包，并确认技能已启用。
+
+装好后，**新开一个对话**；找不到 skill 时重启一次工具。
+
+<details>
+<summary>提示找不到 git，或不想用命令？</summary>
+
+1. [下载 ZIP 压缩包](https://github.com/caorong/ourschool/archive/refs/heads/main.zip)并解压，得到 `ourschool-main` 文件夹。
+2. 把文件夹改名为 `ourschool`。
+3. 放进用户主目录下的 `.claude/skills`（Claude Code）或 `.agents/skills`（Codex、Antigravity、DeepSeek Harness），没有就新建。Mac 访达里按 `Command + Shift + .` 可显示隐藏文件夹。
+
+最终应该能看到 `.agents/skills/ourschool/SKILL.md`，中间不要多一层文件夹。
+
+也可以把解压后的文件夹位置告诉 AI，让它“把这个 skill 安装到个人技能目录”。
+</details>
+
+### 第 3 步：登录一次
+
+任选一种，直接对 AI 说。登录信息保存在你的电脑上，过期前不用重复登录。
+
+**短信登录**，步骤最少：
+
+> 用短信登录 ourschool，我的手机号是 138xxxxxxxx
+
+收到验证码后发给 AI。手机号和验证码会出现在与 AI 的对话中；介意的话用下面的方式，或[自己在终端登录](references/auth.md)。
+
+**网页登录后导入**，适合短信登录失败或需要安全验证时：
+
+1. 用 Chrome 或 Edge 打开 [Our School](https://app.ourschool.cc/#/login)，以家长身份登录并选择孩子。
+2. 按 `F12`（Mac 按 `Command + Option + I`），点“网络 / Network”，然后打开或刷新作业列表。
+3. 在筛选框输入 `list_homework`，右键该请求，选“复制 / Copy”→“Copy as cURL (bash)”。
+4. 对 AI 说下面这句话，不用把复制的内容粘贴进聊天：
+
+> 我已把 ourschool 作业请求的 cURL 复制到剪贴板，请直接从剪贴板导入并保存登录。
+
+有多个孩子时，AI 会列出来让你选。
+
+## 日常怎么问
+
+Codex 请在前面加上 `$ourschool`；其他工具没有自动用到这个 skill 时，也加上调用名称。
+
+- 孩子今天有什么作业？图片里的要求也帮我读出来。
+- 明天要交哪些作业？
+- 还有哪些作业没完成？哪些需要订正？
+- 汇总最近七天的作业，按学科整理。
+- 切换到另一个孩子。
+
+AI 询问是否允许运行 `node` 命令或访问网络时，选择允许，否则无法查询。读图片需要所选模型支持看图；不支持时，可以打开导出的 `homework.html` 自己看。
+
+## 更新
+
+用命令安装的，在终端运行对应的一行：
+
+```sh
+git -C "$HOME/.claude/skills/ourschool" pull
+git -C "$HOME/.agents/skills/ourschool" pull
+```
+
+用 ZIP 安装的，重新下载并替换原文件夹；WorkBuddy 重新上传。更新不会影响已保存的登录。
+
+## 直接使用命令行
+
+不通过 AI 也可以用。在项目目录执行，完整参数见 [使用说明](references/usage.md)：
+
+```sh
 node scripts/ourschool.cjs --help
+node scripts/ourschool.cjs export --by both --download
 ```
 
-**cURL 导入、短信登录及 session 查询不需要安装额外依赖。** 只有选择读取客户端或浏览器本地数据库时，才需要安装 `classic-level`，详见 [环境与本机配置](references/setup.md)。
+## 隐私
 
-选择下面任意一种方式登录，成功后即可执行：
-
-```sh
-node scripts/ourschool.cjs list --page 1
-```
-
-## 登录方式一：网页登录后导入 cURL
-
-适合已经能在网页查看作业的用户，无需查找浏览器个人资料目录。
-
-1. 在 Chrome 或 Edge 打开 [Our School 登录页](https://app.ourschool.cc/#/login)，用家长手机号和短信验证码登录，选择“我是家长”，再选择孩子。
-2. 打开浏览器开发者工具的 **Network（网络）** 面板，刷新作业列表。
-3. 搜索 `list_homework`，找到成功的作业列表请求，右键选择 **Copy → Copy as cURL**。若有平台选项，选择 **bash**。
-4. 导入复制的请求。macOS 可以直接读取剪贴板：
-
-```sh
-pbpaste | node scripts/ourschool.cjs auth import-curl
-```
-
-也可将 cURL 文本保存到本地文件，再导入：
-
-```sh
-node scripts/ourschool.cjs auth import-curl --file /absolute/path/to/request.curl.txt
-```
-
-请求应来自 `https://d.ourschool.cc/go/parent/api/homework/list_homework`，包含 `Token`、`School-Id` 和 `Child-Id` 请求头；家长作业详情 `get_homework` 请求也支持。
-
-导入器只解析 cURL 文本中的必要登录信息，**不会执行原 cURL 命令**。它会请求一次作业列表，验证成功后保存 session；验证失败不会覆盖已有 session。暂不支持 PowerShell/cmd 格式的 cURL。
-
-源 cURL 含有登录信息，不要提交到 Git。导入器不会自动删除用户提供的源文件。
-
-## 登录方式二：手机号与短信验证码
-
-将下面的“你的手机号”替换为家长账号实际使用的手机号，发送一次短信：
-
-```sh
-node scripts/ourschool.cjs auth send-code --phone 你的手机号
-```
-
-返回 `code_sent` 后，收到短信再执行登录：
-
-```sh
-node scripts/ourschool.cjs auth login --phone 你的手机号
-```
-
-在提示后输入六位短信验证码并回车。终端不会回显验证码；验证码不作为命令行参数，也不会保存到磁盘。
-
-登录后，只有一个孩子时会自动选中并验证作业读取。多个孩子时，需要查看列表并选择：
-
-```sh
-node scripts/ourschool.cjs auth children
-node scripts/ourschool.cjs auth select-child --child 孩子ID
-```
-
-将“孩子ID”替换为列表中实际返回的 ID。切换孩子也使用这两个命令，学校 ID 由服务器结果确定。
-
-如果返回 `challenge_required`，请在官方网页完成安全验证和登录，再使用 cURL 导入。脚本不会绕过网页验证，也不会自动重发短信。同一 session 路径下发送间隔至少 60 秒，本地等待验证码窗口为 10 分钟。
-
-详细流程和错误处理见 [登录与 session](references/auth.md)。
-
-## 在 AI 对话中使用
-
-在当前项目中，可以直接让具备本地命令执行能力的 AI 读取 [SKILL.md](SKILL.md)：
-
-> 读取当前项目的 SKILL.md。我已把作业请求的 cURL 复制到剪贴板，帮我导入并保存 session，然后汇总今天的作业。
-
-也可以用交互方式登录：
-
-> 读取当前项目的 SKILL.md。用短信登录 ourschool，我的手机号是……，登录后保存 session。
-
-随后按提示完成验证码输入。如果希望在其他项目中调用，将完整项目目录复制或链接到所用 AI 的技能发现目录，具体见 [安装说明](references/setup.md)。技能被发现后，可以直接使用：
-
-```text
-使用 $ourschool 汇总今天各科作业，保留老师要求和附件入口。
-使用 $ourschool 列出所有未完成的作业。
-使用 $ourschool 查看所有需要订正的作业。
-使用 $ourschool 查找标题包含“口算”的作业。
-使用 $ourschool 导出最近七天的作业，生成 HTML 和 JSON。
-```
-
-## 命令行查询与导出
-
-```sh
-# 全部 / 未完成 / 需订正
-node scripts/ourschool.cjs list --page 1 --type 0
-node scripts/ourschool.cjs list --page 1 --type 1
-node scripts/ourschool.cjs list --page 1 --type 2
-
-# 搜索作业标题
-node scripts/ourschool.cjs list --page 1 --keywords "口算"
-
-# 查看详情：123 必须替换为列表实际返回的作业 ID
-node scripts/ourschool.cjs detail 123
-
-# 导出指定日期范围，日期及输出路径按需要替换
-node scripts/ourschool.cjs export --from 2026-10-22 --to 2026-10-28 --out /absolute/path/to/workspace/outputs/homework
-```
-
-`list` 每次只读取一页，完整查询需要按返回的 `data.next` 继续翻页。`export` 会自动扫描全部列表页，再按日期获取详情；它不支持 `--type` 或 `--keywords` 筛选。
-
-日期按作业发布时间筛选，包含起止两天。省略日期时，脚本默认导出 **Asia/Shanghai 时区最近七天**。AI 处理“今天”“本周”时会按会话日期和时区换算后传入明确日期。
-
-导出生成两个文件：
-
-| 文件 | 用途 |
-|---|---|
-| `homework.html` | 在浏览器中查看或打印，包含正文、截止时间和附件链接 |
-| `homework.json` | 保留查询结果，供 AI 汇总或进一步处理 |
-
-省略 `--out` 时，文件保存在当前工作目录的 `outputs/ourschool/日期范围_时间戳/`。重复使用同一输出目录会覆盖同名报告。安装为 skill 后，应在任务工作区运行脚本或指定工作区输出路径。
-
-## Session 管理
-
-默认 session 保存在用户目录的 `~/.config/ourschool/session.json`。没有显式配置其他认证来源时，后续查询自动复用它，浏览器无需保持打开。服务端决定登录有效期，脚本不自动续期；过期后重新登录或导入新的 cURL。
-
-```sh
-# 查看已保存的 session，仅检查本地文件
-node scripts/ourschool.cjs auth status
-
-# 检查查询命令实际使用的本地认证配置
-node scripts/ourschool.cjs doctor
-
-# 在线验证是否仍能访问作业
-node scripts/ourschool.cjs list --page 1
-
-# 删除 skill 保存的本地 session 和短信临时记录
-node scripts/ourschool.cjs auth logout
-```
-
-`auth logout` 不会退出网页账号，也不会清除客户端登录状态。`auth status` 或 `doctor` 成功只说明本地配置存在，不能代替在线验证。
-
-多个账号可以使用不同的 session 文件，登录和查询时保持传入同一路径：
-
-```sh
-node scripts/ourschool.cjs auth import-curl --file /absolute/path/to/request.curl.txt --session "$HOME/.config/ourschool/family.json"
-node scripts/ourschool.cjs list --page 1 --session "$HOME/.config/ourschool/family.json"
-```
-
-也可设置 `OURSCHOOL_SESSION_FILE` 指定文件。客户端/浏览器配置和环境变量认证仍受支持，选择顺序见 [认证来源说明](references/auth.md)。
-
-Session 包含 Token，使用本地 JSON 保存，并非加密存储；macOS/Linux 文件权限为 `600`。请保存在仓库之外，不提交 Git 或放入作业报告。短信流程另有临时文件保存手机号和请求状态，不保存验证码。
+Session 含 Token，以未加密 JSON 保存在 `~/.config/ourschool/session.json`（macOS/Linux 权限为 `600`）。不要把 session、cURL 文件、AI 会话记录或作业报告提交到 Git。
 
 ## 常见问题
 
 | 情况 | 处理方式 |
 |---|---|
-| `401` 或登录失效 | 重新短信登录，或从已登录网页复制新的作业请求 cURL 导入 |
+| AI 说找不到 ourschool | 新开对话或重启工具；检查文件夹里是否直接有 `SKILL.md`，没有多套一层 |
+| 提示找不到 `node` | 完成第 1 步后，关闭并重新打开终端和 AI 工具 |
+| `401` 或登录失效 | 重新短信登录，或导入新的 cURL |
 | `challenge_required` | 在官方网页完成安全验证及登录，再导入 cURL |
-| 发送短信超时 | 先确认是否收到；若已收到可继续登录，不要立即重复发送 |
-| 已登录但尚未选择孩子 | 执行 `auth children`，再运行 `auth select-child --child ID` |
-| cURL 导入失败 | 确认复制的是家长作业 GET 请求、bash 格式，且包含三个必要请求头 |
-| 找不到客户端配置或缺少 `classic-level` | 使用 cURL/短信方式，或按环境说明安装依赖并指定正确的 `--profile` |
-| 查询报错或返回结构变化 | 保留错误并排查，不能把失败视为“没有作业” |
+| 发送短信超时 | 先确认是否收到；若已收到可继续登录，不要立即重发 |
+| 尚未选择孩子 | 执行 `auth children`，再运行 `auth select-child --child ID` |
+| cURL 导入失败 | 确认是家长作业 GET 请求、bash 格式，且包含 `Token`、`School-Id`、`Child-Id` |
+| 导出退出码为 2 | 部分作业读取失败，其余已保存；查看报告末尾的失败列表 |
 
-## 开发与文档
-
-运行认证流程的模拟接口测试，不会发送真实短信或访问真实账号：
-
-```sh
-npm test
-```
-
-当前测试覆盖 cURL 解析与导入、session 持久化和复用、短信成功与失败、多孩子选择、错误脱敏及本地退出。短信接口依据公开前端实现，真实手机号收取短信和实际 Token 导入仍需使用用户账号验证。客户端及跨平台验证范围见环境说明。
+## 文档与开发
 
 | 文件 | 内容 |
 |---|---|
-| [SKILL.md](SKILL.md) | AI 的任务流程、调用入口和操作边界 |
-| [scripts/ourschool.cjs](scripts/ourschool.cjs) | CLI 入口、作业读取和报告导出 |
-| [scripts/auth.cjs](scripts/auth.cjs) | cURL 导入、短信登录与 session 管理 |
-| [登录与会话](references/auth.md) | 登录操作、认证来源顺序及保存方式 |
-| [使用说明](references/usage.md) | 对话示例和命令用法 |
+| [SKILL.md](SKILL.md) | AI 的任务流程和操作边界 |
+| [使用说明](references/usage.md) | 对话示例、命令参数和输出文件 |
+| [登录与会话](references/auth.md) | 登录步骤、认证来源顺序及保存方式 |
 | [环境与本机配置](references/setup.md) | skill 安装、依赖及客户端/浏览器配置 |
 | [接口说明](references/api.md) | 已定位接口、分页规则及字段 |
-| [认证测试](tests/auth.test.cjs) | 本地模拟测试 |
+
+`npm test` 使用模拟接口，不会发送短信或访问真实账号。真实环境的验证范围见登录、环境两份说明。

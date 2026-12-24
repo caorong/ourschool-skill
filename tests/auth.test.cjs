@@ -52,7 +52,10 @@ test('browser cURL imports only required headers and supports bash quoting', () 
   const expected = { role: 'parent', token, schoolId: '21', childId: '11' };
   assert.deepEqual(auth.parseCurl(curl), expected);
   assert.deepEqual(auth.parseCurl(curl.replace("'Token:", () => "$'Token:").replace('-H \'School-Id: 21\'', '--header="school-id: 21"')), expected);
+  assert.deepEqual(auth.parseCurl(curl + " -b $'a=1\\u0021\\x21' --insecure"), expected);
+  assert.equal(auth.parseCurl(curl.replace(`'Token: ${token}'`, () => "$'Token: a\\u0021b'")).token, 'a!b');
   for (const invalid of [
+    curl + " -b $'\\uzz'",
     curl + '; touch /tmp/ourschool-should-never-exist',
     curl + ' $(whoami)',
     curl.replace('https://d.ourschool.cc', 'https://example.com'),
@@ -69,7 +72,7 @@ test('browser cURL imports only required headers and supports bash quoting', () 
 
 test('import verifies the account, saves minimal private session and can be reused', async t => {
   const options = await workspace(t);
-  const calls = mockAPI(t, [{ path: auth.LIST, data: { list: [] } }]);
+  const calls = mockAPI(t, [{ path: auth.LIST, data: { list: [] } }, { path: '/api/parent/children_list', data: [child] }]);
   const result = await auth.importCurl(curl, options);
   assert.equal(result.status, 'saved');
   assert.ok(!JSON.stringify(result).includes(token));
@@ -77,8 +80,8 @@ test('import verifies the account, saves minimal private session and can be reus
   assert.equal(calls[0].headers.Token, token);
   assert.ok(!Object.keys(calls[0].headers).some(key => key.toLowerCase() === 'cookie'));
   const saved = JSON.parse(await fs.readFile(options.session, 'utf8'));
-  assert.deepEqual(Object.keys(saved).sort(), ['version', 'role', 'token', 'schoolId', 'childId', 'savedAt'].sort());
-  assert.deepEqual(await getSession(options), { role: 'parent', token, schoolId: '21', childId: '11' });
+  assert.deepEqual(Object.keys(saved).sort(), ['version', 'role', 'token', 'schoolId', 'childId', 'childName', 'savedAt'].sort());
+  assert.deepEqual(await getSession(options), { role: 'parent', token, schoolId: '21', childId: '11', childName: '示例孩子' });
   if (process.platform !== 'win32') {
     assert.equal((await fs.stat(options.session)).mode & 0o777, 0o600);
     assert.equal((await fs.stat(path.dirname(options.session))).mode & 0o777, 0o700);
@@ -87,6 +90,13 @@ test('import verifies the account, saves minimal private session and can be reus
   assert.equal(status.status, 0, status.stderr);
   assert.equal(JSON.parse(status.stdout).selectedChild, true);
   assert.ok(!status.stdout.includes(token));
+});
+
+test('a failed child name lookup does not block a valid import', async t => {
+  const options = await workspace(t);
+  mockAPI(t, [{ path: auth.LIST, data: { list: [] } }, { path: '/api/parent/children_list', status: 500 }]);
+  assert.deepEqual((await auth.importCurl(curl, options)).child, { id: '11', name: null });
+  assert.equal((await auth.loadSession(options)).childName, undefined);
 });
 
 test('invalid or expired imported credentials never replace a working saved session', async t => {

@@ -13,6 +13,12 @@
 pbpaste | node scripts/ourschool.cjs auth import-curl
 ```
 
+Windows PowerShell：
+
+```powershell
+Get-Clipboard -Raw | node scripts/ourschool.cjs auth import-curl
+```
+
 也可把文本保存在本机受限目录的文件中，然后提供文件路径：
 
 ```sh
@@ -21,7 +27,7 @@ node scripts/ourschool.cjs auth import-curl --file /absolute/path/to/request.cur
 
 用户可说：“我已把作业请求的 cURL 复制到剪贴板，请导入 ourschool 并保存 session。”只有用户明确表示剪贴板内容用于此任务时才读取剪贴板。用户主动粘贴 cURL 时，使用结构化工具输入或标准输入传入，避免将内容拼接为 shell 命令、打印出来或写入仓库。不要执行原 cURL。
 
-导入器只提取三个必要请求头，固定向正式环境请求一次作业列表，验证成功后才替换 session。Cookie、其他请求头、URL 中的查询条件不会保存或重放。无效 cURL、账号验证失败不会覆盖原 session。只支持单条 Copy as cURL (bash)，不支持 PowerShell/cmd 转义、shell 变量或请求头文件引用。源 cURL 文件包含登录信息，导入器不自动删除用户提供的源文件。
+导入器只提取三个必要请求头，固定向正式环境请求一次作业列表，验证成功后才替换 session。随后尝试读取孩子列表以保存姓名，失败时只保留 ID，不影响导入。Cookie、其他请求头、URL 中的查询条件不会保存或重放。无效 cURL、账号验证失败不会覆盖原 session。只支持单条 Copy as cURL (bash)，不支持 PowerShell/cmd 转义、shell 变量或请求头文件引用。源 cURL 文件包含登录信息，导入器不自动删除用户提供的源文件。
 
 ## 方式二：手机号与验证码交互
 
@@ -55,7 +61,7 @@ node scripts/ourschool.cjs auth select-child --child 列表中选定的ID
 
 ## 保存与复用
 
-默认文件为 `~/.config/ourschool/session.json`，位于 skill 仓库之外。只保存版本、家长身份、Token、选定孩子/学校 ID 和保存时间。没有选定孩子时只保存家长 Token，供后续查询孩子并选择。
+默认文件为 `~/.config/ourschool/session.json`，位于 skill 仓库之外。只保存版本、家长身份、Token、选定孩子/学校 ID、孩子姓名和保存时间。旧 session 没有姓名，重新导入或执行一次 `auth select-child` 即可补上。没有选定孩子时只保存家长 Token，供后续查询孩子并选择。
 
 macOS/Linux 新建目录权限为 `700`、session 文件为 `600`。Windows 依赖用户目录的访问权限。Token 以本地 JSON 保存，并非加密存储；不打印、不提交 Git、不放入作业报告。短信流程临时在同目录的 `session.json.pending.json` 保存手机号、请求标识及时间，不保存验证码；验证码校验成功或退出本地 session 时删除该临时记录。
 
@@ -63,8 +69,6 @@ macOS/Linux 新建目录权限为 `700`、session 文件为 `600`。Windows 依�
 
 ```sh
 node scripts/ourschool.cjs auth status
-node scripts/ourschool.cjs list --page 1
-node scripts/ourschool.cjs export --from 2026-10-22 --to 2026-10-28 --out /absolute/path/to/workspace/outputs/homework
 node scripts/ourschool.cjs auth logout
 ```
 

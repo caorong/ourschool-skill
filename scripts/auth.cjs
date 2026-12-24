@@ -29,10 +29,12 @@ function validateSession(value, requireChild = true) {
     throw new Error('session 缺少有效的家长登录信息，请重新登录或导入 cURL。');
   }
   const selected = value.childId != null || value.schoolId != null;
+  const childName = selected && typeof value.childName === 'string' ? value.childName.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 100) : '';
   if (requireChild && !selected) throw new Error('已登录但尚未选择孩子。请运行 auth children 和 auth select-child --child ID。');
   return {
     role: 'parent', token: value.token,
-    ...(selected ? { schoolId: identifier(value.schoolId, '学校 ID'), childId: identifier(value.childId, '孩子 ID') } : {})
+    ...(selected ? { schoolId: identifier(value.schoolId, '学校 ID'), childId: identifier(value.childId, '孩子 ID') } : {}),
+    ...(childName ? { childName } : {})
   };
 }
 
@@ -78,6 +80,10 @@ function safeMessage(message, secrets) {
   return result.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 200);
 }
 
+function expired() {
+  return Object.assign(new Error('登录已失效，请重新登录或导入新的 cURL。'), { code: 'AUTH_EXPIRED' });
+}
+
 async function request(route, { session, payload, params, requestId = randomUUID() } = {}) {
   const reading = [LIST, DETAIL].includes(route);
   if (!reading && ![SEND, VERIFY, LOGIN, CHILDREN].includes(route)) throw new Error('不支持此接口。');
@@ -100,12 +106,12 @@ async function request(route, { session, payload, params, requestId = randomUUID
       redirect: 'error', signal: AbortSignal.timeout(25000)
     });
   } catch { throw new Error('请求失败或超时，未自动重试；发送短信时请先确认是否已收到验证码。'); }
-  if (response.status === 401) throw new Error('登录已失效，请重新登录或导入新的 cURL。');
+  if (response.status === 401) throw expired();
   if (!response.ok) throw new Error(`接口 HTTP ${response.status}，已停止。`);
   let body;
   try { body = await response.json(); }
   catch { throw new Error('接口没有返回有效 JSON。'); }
-  if (body?.status === 401) throw new Error('登录已失效，请重新登录或导入新的 cURL。');
+  if (body?.status === 401) throw expired();
   if (body?.status !== 200) {
     const message = safeMessage(body?.msg, [session?.token, payload?.phone, payload?.code, payload?.verification_token]);
     throw new Error(`接口返回失败：${message}`);
@@ -130,6 +136,13 @@ function curlWords(input) {
       else if (char === '\\') {
         const next = input[++i];
         if (next == null) throw new Error('cURL 引号或转义不完整。');
+        // Chrome emits \u0021 for "!" and control characters; Firefox may emit \xHH.
+        if (next === 'u' || next === 'x') {
+          const hex = (next === 'u' ? /^[\da-f]{1,4}/i : /^[\da-f]{1,2}/i).exec(input.slice(i + 1, i + 5))?.[0];
+          if (!hex) throw new Error('cURL 转义不完整。');
+          word += String.fromCharCode(parseInt(hex, 16)); i += hex.length;
+          continue;
+        }
         const escapes = { n: '\n', r: '\r', t: '\t', '\\': '\\', "'": "'", '"': '"' };
         if (!(next in escapes)) throw new Error('不支持此 cURL 转义，请使用 Copy as cURL (bash)。');
         word += escapes[next];
@@ -187,7 +200,8 @@ function parseCurl(input) {
     else if (value.startsWith('-H') && value.length > 2) header(value.slice(2));
     else if (value === '-X' || value === '--request') method = take(++i).toUpperCase();
     else if (['-b', '--cookie', '-A', '--user-agent', '-e', '--referer'].includes(value)) take(++i);
-    else if (['--compressed', '--globoff', '--http1.1', '--http2', '--silent', '--show-error', '--location'].includes(value)) continue;
+    // --insecure is accepted but not honoured: our own request always verifies TLS.
+    else if (['--insecure', '-k', '-s', '-S', '-L', '--compressed', '--globoff', '--http1.1', '--http2', '--silent', '--show-error', '--location'].includes(value)) continue;
     else if (value === '--url') { if (url) throw new Error('只能导入一个请求。'); url = take(++i); }
     else if (/^https?:\/\//.test(value)) { if (url) throw new Error('只能导入一个请求。'); url = value; }
     else throw new Error('不支持此 cURL 参数，请复制作业列表 GET 请求的 cURL (bash)。');
@@ -208,9 +222,14 @@ async function checkHomework(session) {
 async function importCurl(input, options = {}) {
   const session = parseCurl(input);
   await checkHomework(session);
+  // The name is only a label: a failed lookup must not block a working import.
+  try {
+    const child = (await childrenFor({ token: session.token })).find(item => item.id === session.childId);
+    if (child?.name) session.childName = child.name;
+  } catch { /* keep the ID only */ }
   await saveSession(session, options);
   await fs.rm(sessionPath(options) + '.pending.json', { force: true });
-  return { status: 'saved', selectedChild: true, sessionFile: sessionPath(options) };
+  return { status: 'saved', selectedChild: true, child: { id: session.childId, name: session.childName || null }, sessionFile: sessionPath(options) };
 }
 
 function phoneNumber(value) {
@@ -264,7 +283,7 @@ async function login(phone, code, options = {}) {
   const session = validateSession({ role: 'parent', token: result?.token }, false);
   const children = await childrenFor(session);
   if (children.length === 1) {
-    session.childId = children[0].id; session.schoolId = children[0].schoolId;
+    session.childId = children[0].id; session.schoolId = children[0].schoolId; session.childName = children[0].name;
     await checkHomework(session);
   }
   await saveSession(session, options);
@@ -283,7 +302,7 @@ async function selectChild(id, options = {}) {
   const children = await childrenFor(session);
   const child = children.find(item => item.id === id);
   if (!child) throw new Error('该孩子不在当前家长账号的列表中，未修改 session。');
-  const selected = { ...session, childId: child.id, schoolId: child.schoolId };
+  const selected = { ...session, childId: child.id, schoolId: child.schoolId, childName: child.name };
   await checkHomework(selected);
   await saveSession(selected, options);
   return { status: 'saved', selectedChild: true, child, sessionFile: sessionPath(options) };
@@ -349,7 +368,7 @@ async function runAuth(action, options) {
   if (action === 'select-child') return selectChild(options.child, options);
   if (action === 'status') {
     const session = await loadSession(options, false);
-    return { localSessionFound: !!session, selectedChild: !!session?.childId, remoteTokenValidity: 'not_checked', sessionFile: sessionPath(options) };
+    return { localSessionFound: !!session, selectedChild: !!session?.childId, child: session?.childId ? { id: session.childId, name: session.childName || null } : null, remoteTokenValidity: 'not_checked', sessionFile: sessionPath(options) };
   }
   if (action === 'logout') {
     await fs.rm(sessionPath(options), { force: true });

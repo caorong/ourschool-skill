@@ -4,7 +4,9 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const auth = require('./auth.cjs');
+const report = require('./report.cjs');
 const { LIST, DETAIL } = auth;
+const { dayOf, publishTime, reportHTML } = report;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = b => b[0] === 0 ? b.subarray(1).toString('utf16le') : b.subarray(1).toString('latin1');
 
@@ -24,12 +26,13 @@ async function selectProfile(explicit) {
   }
   if(found.length===1)return found[0];
   if(found.length>1)throw new Error('发现多个客户端配置目录，请用 --profile 指定要使用的目录。');
-  throw new Error('未找到 Our School 客户端登录目录。请登录客户端，或在 Chrome/Edge 登录 https://app.ourschool.cc 后用 --profile 指定该浏览器的用户配置目录。');
+  throw new Error('未找到 Our School 客户端登录目录。尚未登录时请先用 auth import-curl 或短信登录；也可登录客户端，或用 --profile 指定已登录浏览器的用户配置目录。');
 }
 async function clientSession(profile) {
-  const { ClassicLevel } = require('classic-level');
   const source = path.join(await selectProfile(profile), 'Local Storage', 'leveldb');
-  const scratch = path.resolve(process.env.OURSCHOOL_WORK_DIR || path.join(process.cwd(),'work'));
+  const { ClassicLevel } = require('classic-level');
+  // The copy contains the login token, so keep it out of the user's project.
+  const scratch = path.resolve(process.env.OURSCHOOL_WORK_DIR || os.tmpdir());
   await fs.mkdir(scratch, { recursive: true });
   const copy = await fs.mkdtemp(path.join(scratch, 'ourschool-session-'));
   let db;
@@ -96,10 +99,14 @@ function makeClient(session) {
   };
 }
 
-function parseArgs(args, allowed) {
+function parseArgs(args, allowed, flags=[]) {
   const options = {};
   for (let i = 0; i < args.length; i++) {
     const key = args[i];
+    if (flags.includes(key)) {
+      if (Object.hasOwn(options, key.slice(2))) throw new Error(`${key} 不能重复提供`);
+      options[key.slice(2)] = true; continue;
+    }
     if (!allowed.includes(key)) throw new Error('当前命令含有不支持的参数，请运行 --help 查看用法。');
     if (!args[i+1] || args[i+1].startsWith('--')) throw new Error(`${key} 缺少值`);
     if (Object.hasOwn(options, key.slice(2))) throw new Error(`${key} 不能重复提供`);
@@ -121,62 +128,115 @@ function positiveInteger(value, label) {
 function shanghaiToday() {
   return new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
 }
-const publishTime = item => item.actual_publish_time || item.will_publish_time || item.create_time || '';
-const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function safeLink(value) {
-  try { const u = new URL(value); return ['https:','http:'].includes(u.protocol) ? u.href : null; } catch { return null; }
-}
-function attachmentHTML(a) {
-  const url = safeLink(a.url);
-  return url ? `<li><a href="${escapeHTML(url)}" target="_blank" rel="noreferrer">${escapeHTML(a.name || a.file_type || '附件')}</a></li>` : '';
-}
-function reportHTML(data) {
-  const rows = data.homework.map(item => {
-    // Preserve the exact rich text in JSON; display it as inert text in the report.
-    const body = `<pre>${escapeHTML(item.content)}</pre>`;
-    const ps = item.ps?.length ? `<details><summary>老师补充内容（原始字段）</summary><pre>${escapeHTML(JSON.stringify(item.ps,null,2))}</pre></details>` : '';
-    return `<article><div class="meta">${escapeHTML(publishTime(item))} · ${escapeHTML(item.subject_name)} · ${escapeHTML(item.teacher_name)}</div><h2>${escapeHTML(item.title)}</h2>${body}<ul>${(item.attachments || []).map(attachmentHTML).join('')}</ul>${ps}<div class="meta">截止：${escapeHTML(item.end_time || '未指定')} · ID ${escapeHTML(item.id)}</div></article>`;
-  }).join('\n');
-  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>作业汇总</title><style>body{font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif;background:#f3f6fa;color:#243047;max-width:900px;margin:36px auto;padding:0 20px}h1{font-size:28px}h2{font-size:21px;margin:8px 0}article{background:white;border:1px solid #e1e7ef;border-radius:12px;padding:22px;margin:16px 0}.meta{font-size:13px;color:#66738a}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}a{color:#145acb}@media print{body{background:white}article{break-inside:avoid}}</style><h1>作业汇总</h1><p>${escapeHTML(data.from)} — ${escapeHTML(data.to)}，共 ${data.homework.length} 条</p>${rows || '<p>该日期范围内没有作业。</p>'}</html>`;
-}
+const shiftDay = (day, days) => new Date(Date.parse(day+'T00:00:00Z') + days*86400000).toISOString().slice(0,10);
+const childOf = session => session?.childId ? { id:String(session.childId), name:session.childName || null } : null;
+const brief = item => ({ id:item.id, title:item.title, subject_name:item.subject_name, publish_time:publishTime(item) || null, end_time:item.end_time ?? null });
 
-async function exportHomework(get, options) {
-  const to = dateOnly(options.to || shanghaiToday());
-  const from = dateOnly(options.from || new Date(Date.parse(to+'T00:00:00Z') - 6*86400000).toISOString().slice(0,10));
-  if (from > to) throw new Error('开始日期不能晚于结束日期。');
-  const found = new Map(), pages = new Set();
+async function* listPages(get, params={}, delay=250) {
+  const pages = new Set();
   let page = 1;
   while (page) {
-    if (pages.has(page)) throw new Error('服务器返回重复页码，停止导出，避免漏项。');
-    if (pages.size >= 1000) throw new Error('超过 1000 页，停止导出。');
+    if (pages.has(page)) throw new Error('服务器返回重复页码，停止读取，避免漏项。');
+    if (pages.size >= 1000) throw new Error('超过 1000 页，停止读取。');
     pages.add(page);
-    const data = await get(LIST, { page, type:0 });
-    if (!Array.isArray(data?.list)) throw new Error('列表结构改变，需要更新脚本。');
-    for (const item of data.list) {
-      const day = publishTime(item).slice(0,10);
-      if (day >= from && day <= to) found.set(item.id, item);
-    }
-    console.error(`已读取第 ${page} 页，范围内 ${found.size} 条。`);
-    // Scan all pages: do not assume the backend guarantees chronological ordering.
-    if (data.next == null || data.next === false || data.next === 0 || data.next === -1 || data.next === '') break;
+    const data = await get(LIST, { type:0, ...params, page });
+    if (!Array.isArray(data?.list) || data.list.some(item => item?.id == null)) throw new Error('列表结构改变，需要更新脚本。');
+    yield { page, items:data.list };
+    if (data.next == null || data.next === false || data.next === 0 || data.next === -1 || data.next === '') return;
     page = positiveInteger(data.next, '下一页');
-    await sleep(250);
+    await sleep(delay);
   }
-  const homework = [];
-  for (const item of found.values()) {
-    const detail = await get(DETAIL, { id:item.id, type:1 });
-    if (Number(detail?.id) !== Number(item.id)) throw new Error('详情 ID 不匹配，停止导出。');
-    homework.push({ ...item, ...detail });
-    console.error(`已读取详情 ${homework.length}/${found.size}`);
-    await sleep(250);
+}
+async function listAll(get, params, { child=null, delay }={}) {
+  const found = new Map();
+  let pages = 0;
+  for await (const { page, items } of listPages(get, params, delay)) {
+    pages++;
+    for (const item of items) found.set(item.id, item);
+    console.error(`已读取第 ${page} 页，共 ${found.size} 条。`);
   }
-  homework.sort((a,b)=>publishTime(b).localeCompare(publishTime(a)) || String(a.subject_name).localeCompare(String(b.subject_name)));
-  const data = { exportedAt:new Date().toISOString(), timezone:'Asia/Shanghai', from, to, count:homework.length, homework };
+  return { child, complete:true, pages, count:found.size, next:null, list:[...found.values()] };
+}
+
+const DUE_LOOKBACK = 60;
+async function exportHomework(get, options, { child=null, delay=250 }={}) {
+  const to = dateOnly(options.to || shanghaiToday());
+  const from = dateOnly(options.from || shiftDay(to, -6));
+  if (from > to) throw new Error('开始日期不能晚于结束日期。');
+  const by = options.by || 'publish';
+  if (!['publish','due','both'].includes(by)) throw new Error('--by 只能是 publish（发布日期）、due（截止日期）或 both（任一符合）。');
+  if (options.fast && by !== 'publish') throw new Error('--fast 只能用于按发布日期查询；较早发布的作业也可能在范围内截止。');
+  const inRange = day => day >= from && day <= to;
+  const wantPublish = by !== 'due', wantDue = by !== 'publish';
+  const lookback = shiftDay(from, -DUE_LOOKBACK);
+  const found = new Map(), undated = new Map(), withoutDue = new Map(), unchecked = new Set();
+  let scan = 'full', newestFirst = true, previous = null, olderPages = 0;
+  for await (const { page, items } of listPages(get, {}, delay)) {
+    for (const item of items) {
+      const published = dayOf(publishTime(item)), due = dayOf(item.end_time);
+      if (!published || (previous && published > previous)) newestFirst = false;
+      previous = published || previous;
+      const recent = !published || (published >= lookback && published <= to);
+      if ((wantPublish && inRange(published)) || (wantDue && inRange(due))) { found.set(item.id, item); continue; }
+      if (wantPublish && !published) undated.set(item.id, item);
+      if (!wantDue || due) continue;
+      // Some list responses may omit end_time; only the detail can then decide.
+      if (!Object.hasOwn(item, 'end_time')) {
+        if (recent) found.set(item.id, item); else unchecked.add(item.id);
+      } else if (item.end_time && !/^0000/.test(item.end_time)) undated.set(item.id, item);
+      else if (recent && by === 'due') withoutDue.set(item.id, item);
+    }
+    console.error(`已读取第 ${page} 页，待读取详情 ${found.size} 条。`);
+    olderPages = items.length && items.every(item => { const day = dayOf(publishTime(item)); return day && day < from; }) ? olderPages + 1 : 0;
+    // Opt-in only: the backend does not document its ordering, so any disorder forces a full scan.
+    if (options.fast && newestFirst && olderPages >= 3) { scan = 'early_stop'; break; }
+  }
   const dest = path.resolve(options.out || path.join(process.cwd(), 'outputs', 'ourschool', `${from}_${to}_${Date.now()}`));
+  const homework = [], errors = [];
+  let done = 0, failures = 0, stopped = null;
+  for (const item of found.values()) {
+    done++;
+    if (stopped) { errors.push({ ...brief(item), error:stopped }); continue; }
+    try {
+      const detail = await get(DETAIL, { id:item.id, type:1 });
+      if (detail?.id == null || Number(detail.id) !== Number(item.id)) throw new Error('详情 ID 不匹配。');
+      failures = 0;
+      const merged = { ...item, ...Object.fromEntries(Object.entries(detail).filter(([, value]) => value != null)) };
+      const due = dayOf(merged.end_time);
+      if ((wantPublish && inRange(dayOf(publishTime(merged)))) || (wantDue && inRange(due))) {
+        undated.delete(item.id);
+        merged.resolvedAttachments = report.collectAttachments(merged);
+        if (options.download) await report.downloadAttachments(merged.resolvedAttachments, dest, item.id);
+        homework.push(merged);
+      } else if (!due && by === 'due') withoutDue.set(item.id, merged);
+    } catch (error) {
+      errors.push({ ...brief(item), error:error.message });
+      if (error.code === 'AUTH_EXPIRED') stopped = '登录已失效，未读取。';
+      else if (++failures >= 3) stopped = '连续 3 条读取失败，已停止，未读取。';
+    }
+    console.error(`已处理详情 ${done}/${found.size}`);
+    if (!stopped) await sleep(delay);
+  }
+  const bySubject = (a,b) => String(a.subject_name).localeCompare(String(b.subject_name));
+  homework.sort(by === 'due'
+    ? (a,b) => String(a.end_time).localeCompare(String(b.end_time)) || bySubject(a,b)
+    : (a,b) => dayOf(publishTime(b)).localeCompare(dayOf(publishTime(a))) || bySubject(a,b) || publishTime(b).localeCompare(publishTime(a)));
+  const data = {
+    exportedAt:new Date().toISOString(), timezone:'Asia/Shanghai', child, by, from, to, count:homework.length,
+    complete:!errors.length && !undated.size && !unchecked.size && scan === 'full', scan, errors,
+    undated:[...undated.values()].map(brief), withoutDueDate:[...withoutDue.values()].map(brief), dueNotChecked:unchecked.size, homework
+  };
   await fs.mkdir(dest, { recursive:true });
   await fs.writeFile(path.join(dest,'homework.json'),JSON.stringify(data,null,2),'utf8');
+  await fs.writeFile(path.join(dest,'homework.md'),report.reportMarkdown(data),'utf8');
   await fs.writeFile(path.join(dest,'homework.html'),reportHTML(data),'utf8');
-  console.log(`已导出 ${homework.length} 条作业：\n${path.join(dest,'homework.html')}\n${path.join(dest,'homework.json')}`);
+  const files = homework.flatMap(item => item.resolvedAttachments);
+  console.log([`已导出 ${homework.length} 条作业，孩子：${report.childLabel(child)}`,
+    ...(options.download ? [`附件：已下载 ${files.filter(a => a.localPath).length}/${files.length}`] : []),
+    ...report.notices(data).map(text => `注意：${text}`),
+    ...['homework.md','homework.html','homework.json'].map(name => path.join(dest, name))].join('\n'));
+  if (errors.length) process.exitCode = 2;
+  return data;
 }
 
 async function main() {
@@ -198,8 +258,13 @@ async function main() {
 作业查询：
   node scripts/ourschool.cjs doctor
   node scripts/ourschool.cjs list --page 1 --type 0 --keywords 关键词
-  node scripts/ourschool.cjs detail 作业ID
+  node scripts/ourschool.cjs list --all --type 1
+  node scripts/ourschool.cjs detail 作业ID [--download --out 输出目录]
   node scripts/ourschool.cjs export --from YYYY-MM-DD --to YYYY-MM-DD --out 输出目录
+    --by publish|due|both  按发布日期（默认）、截止日期，或任一符合
+    --download             下载附件到输出目录的 attachments/
+    --fast                 仅限按发布日期；连续 3 页早于范围即停止，不扫描全部历史
+    部分详情读取失败时仍保存成功结果，退出码为 2。
 
 auth 和查询命令均可添加 --session 文件路径。
 默认 session：~/.config/ourschool/session.json（可用 OURSCHOOL_SESSION_FILE 修改）。
@@ -225,11 +290,14 @@ auth logout 仅删除 skill 的本地 session，不退出网页账号。`);
   if (!['doctor','list','detail','export'].includes(command)) throw new Error('命令必须为 doctor、list、detail 或 export。');
   let id;
   if (command === 'detail') id=positiveInteger(args.shift(), '作业 ID');
-  const allowed = { doctor: [], detail: [], list: ['--page', '--type', '--keywords'], export: ['--from', '--to', '--out'] };
-  const options=parseArgs(args, ['--profile', '--session', ...allowed[command]]);
+  const allowed = { doctor: [], detail: ['--out'], list: ['--page', '--type', '--keywords'], export: ['--from', '--to', '--out', '--by'] };
+  const flags = { doctor: [], detail: ['--download'], list: ['--all'], export: ['--download', '--fast'] };
+  const options=parseArgs(args, ['--profile', '--session', ...allowed[command]], flags[command]);
+  if (options.all && options.page) throw new Error('--all 与 --page 只能选择一种。');
+  if (command === 'detail' && options.out && !options.download) throw new Error('detail 的 --out 需与 --download 一起使用。');
   const session=await getSession(options);
   if(command==='doctor') {
-    console.log(JSON.stringify({platform:process.platform,node:process.versions.node,localSessionFound:true,selectedChild:true,remoteTokenValidity:'not_checked'},null,2));
+    console.log(JSON.stringify({platform:process.platform,node:process.versions.node,localSessionFound:true,selectedChild:true,child:childOf(session),remoteTokenValidity:'not_checked'},null,2));
     return;
   }
   const get=makeClient(session);
@@ -238,12 +306,22 @@ auth logout 仅删除 skill 的本地 session，不退出网页账号。`);
     if (!['0','1','2'].includes(type)) throw new Error('type 只能是 0（全部）、1（未完成）、2（需订正）。');
     const params={page:positiveInteger(options.page || 1,'页码'),type};
     if(options.keywords)params.keywords=options.keywords;
-    console.log(JSON.stringify(await get(LIST,params),null,2));
-  } else if(command==='detail') console.log(JSON.stringify(await get(DETAIL,{id,type:1}),null,2));
-  else await exportHomework(get,options);
+    if(options.all) delete params.page;
+    console.log(JSON.stringify(options.all ? await listAll(get,params,{child:childOf(session)}) : await get(LIST,params),null,2));
+  } else if(command==='detail') {
+    const detail=await get(DETAIL,{id,type:1});
+    if(Number(detail?.id)!==id) throw new Error('详情 ID 不匹配。');
+    const resolvedAttachments=report.collectAttachments(detail);
+    let outputDirectory;
+    if(options.download) {
+      outputDirectory=path.resolve(options.out || path.join(process.cwd(),'outputs','ourschool',`detail_${id}`));
+      await report.downloadAttachments(resolvedAttachments,outputDirectory,id);
+    }
+    console.log(JSON.stringify({...detail,resolvedAttachments,...(outputDirectory?{outputDirectory}:{})},null,2));
+  } else await exportHomework(get,options,{child:childOf(session)});
 }
 if (require.main === module) main().catch(e=>{
-  const message=e.code==='MODULE_NOT_FOUND'?'缺少依赖。请在 skill 根目录执行 npm install --ignore-scripts --no-audit --no-fund。':e.message;
+  const message=e.code==='MODULE_NOT_FOUND'?'缺少依赖。请在 skill 根目录执行 pnpm install --frozen-lockfile --ignore-scripts；或改用无需依赖的 cURL/短信登录。':e.message;
   console.error(`失败：${message}`);process.exitCode=1;
 });
-module.exports={makeClient,reportHTML,publishTime,dateOnly,profileCandidates,selectProfile,clientSession,getSession,exportHomework};
+module.exports={makeClient,reportHTML,publishTime,dateOnly,profileCandidates,selectProfile,clientSession,getSession,listAll,exportHomework};

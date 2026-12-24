@@ -2,21 +2,27 @@
 
 ## 安装 skill
 
-将项目中的完整 `ourschool` 文件夹放进目标 AI 的技能发现目录，或创建指向项目目录的符号链接，无需安装包。Codex 官方文档列出的个人目录为 `~/.agents/skills`；部分现有环境也使用 `$CODEX_HOME/skills`（未设置则 `~/.codex/skills`）。按目标机器的实际配置选择一个目录，避免同名 skill 重复出现。项目源码目录本身不等于已安装到技能发现目录。
+面向普通用户的安装步骤见 [README 新手指南](../README.md#新手指南)。各工具扫描的个人技能目录（核对日期 2026-12-23）：
 
-Mac 上按当前官方默认目录安装示例（在项目的上一级目录执行）：
+| 工具 | 目录 | 依据 |
+|---|---|---|
+| Claude Code | `~/.claude/skills` | [官方文档](https://code.claude.com/docs/en/skills) |
+| Codex | `~/.agents/skills` | [官方文档](https://learn.chatgpt.com/docs/build-skills) |
+| Antigravity App / CLI（`agy`） | `~/.agents/skills` 或 `~/.gemini/config/skills`，同名时后者优先；IDE 只用后者 | [官方文档](https://antigravity.google/docs/skills) |
+| DeepSeek Harness | `~/.agents/skills` 或 `~/.dsh/skills`，同名时后者优先 | 0.2.0-rc.2 安装包内的说明和代码 |
+| WorkBuddy | 界面“上传技能” | [官方文档](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)；未说明压缩包格式。社区文章称也可放入 `~/.workbuddy/skills`，未验证 |
+
+同一工具只装一份，避免同名 skill 重复出现。维护源码时可用符号链接代替复制；Claude Code 和 Codex 的官方文档明确支持。在项目根目录执行，目标已存在时先检查，不直接覆盖：
 
 ```sh
-mkdir -p "$HOME/.agents/skills"
-# 目标已存在时先检查内容，合并更新或备份，不直接覆盖。
-cp -R ourschool "$HOME/.agents/skills/"
+mkdir -p "$HOME/.claude/skills" "$HOME/.agents/skills"
+[ -e "$HOME/.claude/skills/ourschool" ] || ln -s "$PWD" "$HOME/.claude/skills/ourschool"
+[ -e "$HOME/.agents/skills/ourschool" ] || ln -s "$PWD" "$HOME/.agents/skills/ourschool"
 ```
 
-本地维护源码时，也可在上述个人技能目录创建名为 `ourschool` 的符号链接，指向源码根目录，避免每次修改后重复复制。先检查目标是否已存在，不覆盖已有安装。
+让 AI 直接读取根目录的 `SKILL.md` 也能开始工作，不依赖自动发现。若技能列表未刷新，重启对应的 AI 工具。调用示例与命令用法见 [使用说明](usage.md)。
 
-让 AI 直接读取根目录的 `SKILL.md` 也能开始工作，不依赖自动发现。若技能列表未刷新，重启 Codex。调用示例与命令用法见 [使用说明](usage.md)。
-
-参考：[官方 Build skills 文档](https://learn.chatgpt.com/docs/build-skills)，核对日期 2026-10-28。其他支持 Agent Skills 的本地 AI 使用它自己的安装目录，但需要具备本地命令执行与网络访问能力。单纯云端聊天无法自动读取 Mac 的登录状态。
+其他支持 Agent Skills 的本地 AI 使用它自己的安装目录，但需要具备本地命令执行与网络访问能力。单纯云端聊天无法自动读取 Mac 的登录状态。
 
 ## 运行时与依赖
 
@@ -24,11 +30,11 @@ cp -R ourschool "$HOME/.agents/skills/"
 
 ```sh
 node --version
-npm install --ignore-scripts --no-audit --no-fund
+pnpm install --frozen-lockfile --ignore-scripts
 node scripts/ourschool.cjs doctor
 ```
 
-如果宿主提供 Node/pnpm 的运行时发现工具，优先使用已提供的可执行文件；同样可以 `pnpm install --ignore-scripts`。缺少 Node 时说明依赖缺口，按用户/宿主允许的方式安装，不伪装成已完成。
+依赖版本以 `pnpm-lock.yaml` 为准。如果宿主提供 Node/pnpm 的运行时发现工具，优先使用已提供的可执行文件。缺少 Node 时说明依赖缺口，按用户/宿主允许的方式安装，不伪装成已完成。
 
 `classic-level` 包含平台相关原生模块，换电脑或操作系统后在目标机器重新安装依赖，不复制其他平台的 `node_modules`。迁移源码时排除依赖目录、登录数据和作业报告。
 
@@ -91,7 +97,7 @@ node scripts/ourschool.cjs list --page 1 --profile "$HOME/Library/Application Su
 - 401：按当前认证来源重新短信登录、导入 cURL，或在所选客户端/网页重新登录，再运行一次。
 - 复制数据库时发生文件轮换：重试一次；仍失败可请用户正常退出相关应用后再读取，不强制结束进程。
 - 数据格式变化或权限不足：停止并说明，不能返回空作业结果。
-- 临时副本默认在当前任务目录 `work`，也可用 `OURSCHOOL_WORK_DIR` 指定。当前调用结束时删除自己的副本；异常中断可能留下副本，不打包该目录。
+- 数据库临时副本含登录信息，默认放在系统临时目录，也可用 `OURSCHOOL_WORK_DIR` 指定。当前调用结束时删除自己的副本；异常中断可能留下名为 `ourschool-session-*` 的目录，可手动删除。
 - 报告默认在当前任务 `outputs/ourschool/日期范围_时间戳`，可用 `--out` 指定。它们包含孩子的作业资料，迁移 skill 时不包含报告。
 
 ## 平台验证范围

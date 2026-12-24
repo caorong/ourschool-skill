@@ -23,7 +23,7 @@ Base URL：`https://d.ourschool.cc`
 
 示例无真实孩子信息。当前实测每页 10 条，`data.next` 是下一页页码；不依赖 `total`。脚本识别 null/缺失、false、0、-1、空字符串为结束，重复页码和未知结构报错，并设有 1000 页上限。
 
-日期范围在本地按发布时间筛选：优先 `actual_publish_time`，其次 `will_publish_time`，最后 `create_time`。服务端没有经过验证的起止日期参数；脚本扫描全部列表页后才筛选详情，不能臆造 `start_date/end_date`。标题关键词查询仅返回匹配项，不可当作完整日期汇总。
+日期范围在本地筛选。发布时间优先 `actual_publish_time`，其次 `will_publish_time`，最后 `create_time`。服务端没有经过验证的起止日期参数；脚本默认扫描全部列表页，不能臆造 `start_date/end_date`。列表是否严格按时间倒序尚未确认，所以提前停止只作为 `--fast` 选项，且发现乱序就恢复全量扫描。截止时间取 `end_time`；若列表项没有该字段，脚本会读取起始日期前 60 天内作业的详情来判断，更早的只计数并提示。没有可识别日期的作业单独列出，不丢弃。标题关键词查询仅返回匹配项，不可当作完整日期汇总。
 
 详情 `data` 字段：
 
@@ -34,7 +34,7 @@ Base URL：`https://d.ourschool.cc`
 - `actual_publish_time`、`will_publish_time`、`create_time`、`end_time`、`update_time`
 - `need_answer`、`advise_time`、`allow_delay`、`answer` 等
 
-汇总 JSON 保留列表与详情字段；HTML 将正文安全地作为文本显示，保留附件链接。用户问“作业要求”时提取 `content` 和 `ps`，不能把学生答案 `answer` 当成老师新布置的任务。
+汇总 JSON 保留列表与详情字段，另加 `resolvedAttachments`（合并附件、正文内嵌媒体和 `ps` 中的链接）；Markdown/HTML 将正文转为纯文本，不含 `answer`。用户问“作业要求”时提取 `content` 和 `ps`，不能把学生答案 `answer` 当成老师新布置的任务。
 
 ## 只从前端确认的通知接口
 

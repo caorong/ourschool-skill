@@ -5,3 +5,4 @@ session.json
 session.json.*
 *.curl
 *.curl.txt
+.pi/

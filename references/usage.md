@@ -1,6 +1,6 @@
 # ourschool 使用说明
 
-`ourschool` 是 Our School 家长端作业查询 skill。它支持导入网页登录 cURL、手机号短信登录并保存本地 session，读取选定孩子的作业，可查看原文、搜索标题、列出未完成或需订正作业，并生成 HTML/JSON 报告。
+`ourschool` 是 Our School 家长端作业查询 skill。它支持导入网页登录 cURL、手机号短信登录并保存本地 session，读取选定孩子的作业。本文是对话示例和命令参数的统一说明。
 
 ## 第一次使用
 
@@ -22,22 +22,23 @@
 
 ## 日常用法
 
-安装并被 Codex 发现后，直接在对话中使用 `$ourschool`。以下是可复制的请求：
+安装后直接提问即可；Claude Code、Antigravity、DeepSeek Harness 可用 `/ourschool` 指定，Codex 用 `$ourschool`。以下是可复制的请求：
 
 | 需求 | 对话示例 |
 |---|---|
 | 登录状态 | 使用 $ourschool 查看本地 session 是否已保存，并验证能否读取作业。 |
 | 切换孩子 | 使用 $ourschool 列出我账号绑定的孩子，等我选择后再切换。 |
-| 今天的作业 | 使用 $ourschool 汇总今天各科作业，保留页码、题号、截止时间和附件入口。 |
+| 今天的作业 | 孩子今天有什么作业？图片里的要求也帮我读出来。 |
+| 即将截止 | 使用 $ourschool 查看明天要交的作业。 |
 | 最近一周 | 使用 $ourschool 汇总最近七天的作业，按日期和学科排列。 |
 | 未完成 | 使用 $ourschool 列出所有未完成作业，并查看每条的具体要求。 |
 | 需订正 | 使用 $ourschool 查看所有需要订正的作业。 |
 | 搜索标题 | 使用 $ourschool 查找标题包含“口算”的作业。 |
-| 导出文件 | 使用 $ourschool 导出 2026-10-22 至 2026-10-28 的作业，生成 HTML 和 JSON。 |
+| 导出文件 | 使用 $ourschool 导出 2026-10-22 至 2026-10-28 的作业，生成报告并下载附件。 |
 
-将示例日期替换成需要的范围。日期筛选依据是发布时间，包含起止两天；“未完成”与“需订正”依据服务器返回的状态。未指定日期的一般汇总默认最近七天。
+将示例日期替换成需要的范围。日期默认按发布时间筛选，也可按截止时间，包含起止两天；“未完成”与“需订正”依据服务器返回的状态。未指定日期的一般汇总默认最近七天。
 
-查看某一学科时，AI 可在日期范围结果中按学科整理；脚本没有 `--subject` 参数。完整状态查询或关键词搜索需要翻完所有结果页，单次 `list` 只读取一页。
+查看某一学科时，AI 可在日期范围结果中按学科整理；脚本没有 `--subject` 参数。
 
 ## 直接运行脚本
 
@@ -48,19 +49,29 @@
 node scripts/ourschool.cjs doctor
 node scripts/ourschool.cjs list --page 1 --type 0
 
-# 未完成 / 需订正 / 标题搜索：单次只取一页
-node scripts/ourschool.cjs list --page 1 --type 1
-node scripts/ourschool.cjs list --page 1 --type 2
-node scripts/ourschool.cjs list --page 1 --keywords "口算"
+# 未完成 / 需订正 / 标题搜索；--all 自动翻完所有页
+node scripts/ourschool.cjs list --all --type 1
+node scripts/ourschool.cjs list --all --type 2
+node scripts/ourschool.cjs list --all --keywords "口算"
 
 # 详情 ID 必须来自列表，123 仅为示例
-node scripts/ourschool.cjs detail 123
+node scripts/ourschool.cjs detail 123 --download --out /absolute/path/to/workspace/outputs/homework-123
 
-# 完整日期范围导出；--out 替换成任务工作区的绝对路径
-node scripts/ourschool.cjs export --from 2026-10-22 --to 2026-10-28 --out /absolute/path/to/workspace/outputs/homework
+# 日期范围导出；--out 替换成任务工作区的绝对路径
+node scripts/ourschool.cjs export --from 2026-10-22 --to 2026-10-28 --by both --download --out /absolute/path/to/workspace/outputs/homework
 ```
 
-`export` 会自动翻完列表、筛选日期、读取详情；`--type` 和 `--keywords` 仅供 `list` 使用，不能用于过滤导出。
+| `export` 参数 | 作用 |
+|---|---|
+| `--from` / `--to` | 起止日期，均包含；省略时为上海时区最近七天 |
+| `--by publish` | 按发布日期筛选（默认） |
+| `--by due` | 按截止日期筛选，可找到较早布置、近期要交的作业 |
+| `--by both` | 发布或截止任一在范围内 |
+| `--download` | 下载附件，单个不超过 30 MB；请求不带登录信息，失败时保留原链接 |
+| `--fast` | 仅限按发布日期；列表保持倒序且连续 3 页早于范围时停止。速度更快，但可能漏掉补录的旧作业 |
+| `--out` | 输出目录；再次使用会覆盖同名文件 |
+
+`--type` 和 `--keywords` 仅供 `list` 使用，不能用于过滤导出。`--all` 与 `--page` 不能同时使用。
 
 选择直接读取浏览器数据库时，在 `chrome://version` 或 `edge://version` 查看“个人资料路径”，为每次业务命令添加同一个 `--profile`。cURL 和短信登录不需要这一步。Mac Chrome 示例：
 
@@ -73,9 +84,12 @@ node scripts/ourschool.cjs list --page 1 --profile "$HOME/Library/Application Su
 
 ## 输出与限制
 
-- `homework.html`：在浏览器打开查看或打印，保留作业正文和附件入口。
-- `homework.json`：完整查询结果，供 AI 汇总或后续处理。
-- 未指定 `--out` 时，输出到当前工作目录的 `outputs/ourschool/日期范围_时间戳/`。指定同一输出目录再次导出会覆盖同名文件。
-- 图片、音视频内容仅保留链接；脚本不下载附件、不做 OCR 或转写。附件中的要求仍需查看附件。
+- `homework.md`：精简内容，供 AI 阅读汇总，不含学生答案。
+- `homework.html`：在浏览器打开查看或打印，已下载的图片直接显示。
+- `homework.json`：完整查询结果，`complete` 表示是否确认完整；`errors` 和 `undated` 列出读取失败和日期无法识别的作业。
+- `attachments/作业ID/`：使用 `--download` 时下载的附件。
+- 未指定 `--out` 时，输出到当前工作目录的 `outputs/ourschool/日期范围_时间戳/`。
+- 部分详情读取失败时仍保存其余结果，退出码为 2；登录失效或连续 3 条失败后不再继续请求。
+- 脚本不做 OCR 或转写；图片可由支持看图的 AI 读取，音视频仍需自行查看。
 - 作业能力为读取和汇总，不支持提交、发布、删除作业或给老师发消息。短信发送只在你要求登录时执行。
 - 找不到配置、登录过期、权限不足或接口报错时需要先解决问题，不能把失败理解为“没有作业”。
