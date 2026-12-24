@@ -1,6 +1,20 @@
-# ourschool-skill
+# Our School 作业助手（ourschool-skill）
 
-Our School 家长端作业助手，方便用 AI 提取老师给孩子布置的作业。可作为 AI skill 使用，也可直接通过命令行查询。
+**每天问 AI 一句“孩子今天有什么作业”，不用再逐条翻 App。**
+
+自动汇总 Our School 家长端的作业，按日期和学科整理，标出截止时间；老师写在图片里的要求，也能让 AI 读出来。
+
+<img src="assets/demo.png" width="720" alt="对话示例：问孩子今天有什么作业，AI 按语文、数学、英语列出要求和截止时间">
+
+*图为示例，内容均为虚构。*
+
+- **只读**：不提交作业，不给老师发消息。
+- **登录信息存在自己电脑上**：本项目没有服务器，详见[隐私](#隐私)。
+- **支持多种 AI 工具**：Claude Code、Codex、Antigravity、DeepSeek Harness、WorkBuddy。
+
+**[三步安装](#新手指南)** · [日常怎么问](#日常怎么问) · [常见问题](#常见问题)
+
+> 非官方个人项目，与 Our School 无隶属或合作关系。请只查询自己账号下孩子的作业。
 
 ## 功能
 
@@ -87,7 +101,7 @@ git clone https://github.com/caorong/ourschool-skill.git "$HOME/.agents/skills/o
 
 ## 日常怎么问
 
-Codex 请在前面加上 `$ourschool-skill`；其他工具没有自动用到这个 skill 时，也加上调用名称。
+直接问就行。没有自动用到这个 skill 时，在问题里带上 `ourschool`，例如“ourschool 今天有什么作业”；仍不行，再用[安装表格](#第-2-步把-skill-装到你用的-ai-工具)里的调用方式。
 
 - 孩子今天有什么作业？图片里的要求也帮我读出来。
 - 明天要交哪些作业？
@@ -119,7 +133,9 @@ node scripts/ourschool.cjs export --by both --download
 
 ## 隐私
 
-Session 含 Token，以未加密 JSON 保存在 `~/.config/ourschool/session.json`（macOS/Linux 权限为 `600`）。不要把 session、cURL 文件、AI 会话记录或作业报告提交到 Git。
+- **查询**：由你的电脑直接向 Our School 及附件所在网站发起，本项目没有服务器，不收集数据。
+- **AI 工具**：AI 读到的作业内容、图片和孩子姓名，以及你在对话里发的手机号和验证码，会发送给你所用工具的模型服务商，按其隐私政策处理。
+- **登录信息**：Session 含 Token，以未加密 JSON 保存在 `~/.config/ourschool/session.json`（macOS/Linux 权限为 `600`）。不要把 session、cURL 文件、AI 会话记录或作业报告提交到 Git。
 
 ## 常见问题
 
@@ -145,3 +161,9 @@ Session 含 Token，以未加密 JSON 保存在 `~/.config/ourschool/session.jso
 | [接口说明](references/api.md) | 已定位接口、分页规则及字段 |
 
 `npm test` 使用模拟接口，不会发送短信或访问真实账号。真实环境的验证范围见登录、环境两份说明。
+
+遇到问题或有建议，欢迎[提交 Issue](https://github.com/caorong/ourschool-skill/issues)。请先去掉 Token、手机号、孩子姓名和学校等信息。
+
+## 许可证
+
+[MIT](LICENSE)
