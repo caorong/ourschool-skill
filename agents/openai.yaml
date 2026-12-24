@@ -1,4 +1,4 @@
 interface:
-  display_name: "ourschool"
+  display_name: "ourschool-skill"
   short_description: "查询汇总作业与附件，可下载图片附件，支持按发布或截止日期查询"
-  default_prompt: "使用 $ourschool 汇总最近七天的作业，按日期和学科排列，保留老师原始要求，并查看图片附件中的内容。"
+  default_prompt: "使用 $ourschool-skill 汇总最近七天的作业，按日期和学科排列，保留老师原始要求，并查看图片附件中的内容。"

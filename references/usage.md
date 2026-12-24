@@ -1,6 +1,6 @@
-# ourschool 使用说明
+# ourschool-skill 使用说明
 
-`ourschool` 是 Our School 家长端作业查询 skill。它支持导入网页登录 cURL、手机号短信登录并保存本地 session，读取选定孩子的作业。本文是对话示例和命令参数的统一说明。
+`ourschool-skill` 是 Our School 家长端作业查询 skill。它支持导入网页登录 cURL、手机号短信登录并保存本地 session，读取选定孩子的作业。本文是对话示例和命令参数的统一说明。
 
 ## 第一次使用
 
@@ -16,25 +16,25 @@
 
 若希望在其他项目也能直接调用，把完整 skill 安装到技能发现目录。可以让具有本地命令执行能力的 AI 直接使用项目源码，并说：
 
-> 请将当前项目的 ourschool skill 链接到个人技能目录，按照 SKILL.md 检查运行环境和登录状态。
+> 请将当前项目的 ourschool-skill 链接到个人技能目录，按照 SKILL.md 检查运行环境和登录状态。
 
 `auth status` 只检查已保存的 session，`doctor` 检查当前选用的本机认证配置；`list --page 1` 成功才表示账号当前可访问作业接口。换电脑后在目标电脑重新登录或导入，不把 session 放进 skill 源码。
 
 ## 日常用法
 
-安装后直接提问即可；Claude Code、Antigravity、DeepSeek Harness 可用 `/ourschool` 指定，Codex 用 `$ourschool`。以下是可复制的请求：
+安装后直接提问即可；Claude Code、Antigravity、DeepSeek Harness 可用 `/ourschool-skill` 指定，Codex 用 `$ourschool-skill`。以下是可复制的请求：
 
 | 需求 | 对话示例 |
 |---|---|
-| 登录状态 | 使用 $ourschool 查看本地 session 是否已保存，并验证能否读取作业。 |
-| 切换孩子 | 使用 $ourschool 列出我账号绑定的孩子，等我选择后再切换。 |
+| 登录状态 | 使用 $ourschool-skill 查看本地 session 是否已保存，并验证能否读取作业。 |
+| 切换孩子 | 使用 $ourschool-skill 列出我账号绑定的孩子，等我选择后再切换。 |
 | 今天的作业 | 孩子今天有什么作业？图片里的要求也帮我读出来。 |
-| 即将截止 | 使用 $ourschool 查看明天要交的作业。 |
-| 最近一周 | 使用 $ourschool 汇总最近七天的作业，按日期和学科排列。 |
-| 未完成 | 使用 $ourschool 列出所有未完成作业，并查看每条的具体要求。 |
-| 需订正 | 使用 $ourschool 查看所有需要订正的作业。 |
-| 搜索标题 | 使用 $ourschool 查找标题包含“口算”的作业。 |
-| 导出文件 | 使用 $ourschool 导出 2026-10-22 至 2026-10-28 的作业，生成报告并下载附件。 |
+| 即将截止 | 使用 $ourschool-skill 查看明天要交的作业。 |
+| 最近一周 | 使用 $ourschool-skill 汇总最近七天的作业，按日期和学科排列。 |
+| 未完成 | 使用 $ourschool-skill 列出所有未完成作业，并查看每条的具体要求。 |
+| 需订正 | 使用 $ourschool-skill 查看所有需要订正的作业。 |
+| 搜索标题 | 使用 $ourschool-skill 查找标题包含“口算”的作业。 |
+| 导出文件 | 使用 $ourschool-skill 导出 2026-10-22 至 2026-10-28 的作业，生成报告并下载附件。 |
 
 将示例日期替换成需要的范围。日期默认按发布时间筛选，也可按截止时间，包含起止两天；“未完成”与“需订正”依据服务器返回的状态。未指定日期的一般汇总默认最近七天。
 

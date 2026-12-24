@@ -1,9 +1,9 @@
 ---
-name: ourschool
+name: ourschool-skill
 description: 查询和汇总 Our School（ourschool）家长端作业，可下载并查看图片附件，导出 Markdown/HTML/JSON。用户问“孩子今天有什么作业”“小朋友作业”“明天要交什么”“老师布置了什么”“还有哪些没做完/要订正”，或要登录 ourschool、导入 cURL、搜索作业时使用；不提交作业或发送消息。
 ---
 
-# ourschool
+# ourschool-skill
 
 读取家长账号可见的 Our School 作业，按日期和学科汇总，保留老师要求与附件入口。用户要求查询时执行脚本并返回结果。
 
@@ -32,10 +32,10 @@ description: 查询和汇总 Our School（ourschool）家长端作业，可下�
 `export` 完成后读取 `homework.md` 汇总，其中不含学生答案；只有需要原始字段时才读 `homework.json`。
 
 ```sh
-node /absolute/path/to/ourschool/scripts/ourschool.cjs doctor
-node /absolute/path/to/ourschool/scripts/ourschool.cjs list --all --type 1
-node /absolute/path/to/ourschool/scripts/ourschool.cjs detail 123 --download --out /absolute/path/to/workspace/outputs/homework-123
-node /absolute/path/to/ourschool/scripts/ourschool.cjs export --from 2026-10-22 --to 2026-10-28 --by both --download --out /absolute/path/to/workspace/outputs/homework
+node /absolute/path/to/ourschool-skill/scripts/ourschool.cjs doctor
+node /absolute/path/to/ourschool-skill/scripts/ourschool.cjs list --all --type 1
+node /absolute/path/to/ourschool-skill/scripts/ourschool.cjs detail 123 --download --out /absolute/path/to/workspace/outputs/homework-123
+node /absolute/path/to/ourschool-skill/scripts/ourschool.cjs export --from 2026-10-22 --to 2026-10-28 --by both --download --out /absolute/path/to/workspace/outputs/homework
 ```
 
 上面的 ID、日期、路径只是示例。按用户当前请求替换；“今天”“本周”优先按会话提供的时区和日期解释，默认使用 Asia/Shanghai，并给脚本传明确日期。无范围的一般汇总按最近七天处理并说明范围。默认按发布时间筛选，`--by due` 按截止时间，`--by both` 任一符合即可；起止日期均包含在内。

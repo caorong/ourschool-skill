@@ -1,4 +1,4 @@
-# ourschool
+# ourschool-skill
 
 Our School 家长端作业助手，方便用 AI 提取老师给孩子布置的作业。可作为 AI skill 使用，也可直接通过命令行查询。
 
@@ -26,27 +26,27 @@ Our School 家长端作业助手，方便用 AI 提取老师给孩子布置的�
 
 | 你用的工具 | 安装方式 | 在对话里怎么调用 |
 |---|---|---|
-| Claude Code | 命令 A | `/ourschool 今天有什么作业` |
-| Codex | 命令 B | `$ourschool 今天有什么作业` |
-| Antigravity（`agy`） | 命令 B | `/ourschool 今天有什么作业` |
-| DeepSeek Harness | 命令 B | `/ourschool 今天有什么作业` |
-| WorkBuddy | 在界面中上传，见下方 | 用 ourschool 技能查一下今天的作业 |
+| Claude Code | 命令 A | `/ourschool-skill 今天有什么作业` |
+| Codex | 命令 B | `$ourschool-skill 今天有什么作业` |
+| Antigravity（`agy`） | 命令 B | `/ourschool-skill 今天有什么作业` |
+| DeepSeek Harness | 命令 B | `/ourschool-skill 今天有什么作业` |
+| WorkBuddy | 在界面中上传，见下方 | 用 ourschool-skill 技能查一下今天的作业 |
 
 **命令 A**：Claude Code
 
 ```sh
-git clone https://github.com/caorong/ourschool.git "$HOME/.claude/skills/ourschool"
+git clone https://github.com/caorong/ourschool-skill.git "$HOME/.claude/skills/ourschool-skill"
 ```
 
 **命令 B**：Codex、Antigravity、DeepSeek Harness 共用，装一次三个都能用
 
 ```sh
-git clone https://github.com/caorong/ourschool.git "$HOME/.agents/skills/ourschool"
+git clone https://github.com/caorong/ourschool-skill.git "$HOME/.agents/skills/ourschool-skill"
 ```
 
 **WorkBuddy**：
 
-1. [下载 ZIP 压缩包](https://github.com/caorong/ourschool/archive/refs/heads/main.zip)。
+1. [下载 ZIP 压缩包](https://github.com/caorong/ourschool-skill/archive/refs/heads/main.zip)。
 2. 在 WorkBuddy 左侧点“专家·技能·连接器”，切换到“技能”。
 3. 点“添加技能”→“上传技能”，选择刚下载的压缩包，并确认技能已启用。
 
@@ -55,11 +55,11 @@ git clone https://github.com/caorong/ourschool.git "$HOME/.agents/skills/ourscho
 <details>
 <summary>提示找不到 git，或不想用命令？</summary>
 
-1. [下载 ZIP 压缩包](https://github.com/caorong/ourschool/archive/refs/heads/main.zip)并解压，得到 `ourschool-main` 文件夹。
-2. 把文件夹改名为 `ourschool`。
+1. [下载 ZIP 压缩包](https://github.com/caorong/ourschool-skill/archive/refs/heads/main.zip)并解压，得到 `ourschool-skill-main` 文件夹。
+2. 把文件夹改名为 `ourschool-skill`。
 3. 放进用户主目录下的 `.claude/skills`（Claude Code）或 `.agents/skills`（Codex、Antigravity、DeepSeek Harness），没有就新建。Mac 访达里按 `Command + Shift + .` 可显示隐藏文件夹。
 
-最终应该能看到 `.agents/skills/ourschool/SKILL.md`，中间不要多一层文件夹。
+最终应该能看到 `.agents/skills/ourschool-skill/SKILL.md`，中间不要多一层文件夹。
 
 也可以把解压后的文件夹位置告诉 AI，让它“把这个 skill 安装到个人技能目录”。
 </details>
@@ -87,7 +87,7 @@ git clone https://github.com/caorong/ourschool.git "$HOME/.agents/skills/ourscho
 
 ## 日常怎么问
 
-Codex 请在前面加上 `$ourschool`；其他工具没有自动用到这个 skill 时，也加上调用名称。
+Codex 请在前面加上 `$ourschool-skill`；其他工具没有自动用到这个 skill 时，也加上调用名称。
 
 - 孩子今天有什么作业？图片里的要求也帮我读出来。
 - 明天要交哪些作业？
@@ -102,8 +102,8 @@ AI 询问是否允许运行 `node` 命令或访问网络时，选择允许，否
 用命令安装的，在终端运行对应的一行：
 
 ```sh
-git -C "$HOME/.claude/skills/ourschool" pull
-git -C "$HOME/.agents/skills/ourschool" pull
+git -C "$HOME/.claude/skills/ourschool-skill" pull
+git -C "$HOME/.agents/skills/ourschool-skill" pull
 ```
 
 用 ZIP 安装的，重新下载并替换原文件夹；WorkBuddy 重新上传。更新不会影响已保存的登录。
@@ -125,7 +125,7 @@ Session 含 Token，以未加密 JSON 保存在 `~/.config/ourschool/session.jso
 
 | 情况 | 处理方式 |
 |---|---|
-| AI 说找不到 ourschool | 新开对话或重启工具；检查文件夹里是否直接有 `SKILL.md`，没有多套一层 |
+| AI 说找不到 ourschool-skill | 新开对话或重启工具；检查文件夹里是否直接有 `SKILL.md`，没有多套一层 |
 | 提示找不到 `node` | 完成第 1 步后，关闭并重新打开终端和 AI 工具 |
 | `401` 或登录失效 | 重新短信登录，或导入新的 cURL |
 | `challenge_required` | 在官方网页完成安全验证及登录，再导入 cURL |

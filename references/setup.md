@@ -16,8 +16,8 @@
 
 ```sh
 mkdir -p "$HOME/.claude/skills" "$HOME/.agents/skills"
-[ -e "$HOME/.claude/skills/ourschool" ] || ln -s "$PWD" "$HOME/.claude/skills/ourschool"
-[ -e "$HOME/.agents/skills/ourschool" ] || ln -s "$PWD" "$HOME/.agents/skills/ourschool"
+[ -e "$HOME/.claude/skills/ourschool-skill" ] || ln -s "$PWD" "$HOME/.claude/skills/ourschool-skill"
+[ -e "$HOME/.agents/skills/ourschool-skill" ] || ln -s "$PWD" "$HOME/.agents/skills/ourschool-skill"
 ```
 
 让 AI 直接读取根目录的 `SKILL.md` 也能开始工作，不依赖自动发现。若技能列表未刷新，重启对应的 AI 工具。调用示例与命令用法见 [使用说明](usage.md)。
