@@ -1,6 +1,6 @@
 ---
 name: ourschool-skill
-description: 查询和汇总 Our School（ourschool）家长端作业，可下载并查看图片附件，导出 Markdown/HTML/JSON。用户问“孩子今天有什么作业”“小朋友作业”“明天要交什么”“老师布置了什么”“还有哪些没做完/要订正”，或要登录 ourschool、导入 cURL、搜索作业时使用；不提交作业或发送消息。
+description: 查询和汇总 Our School 家长端作业，可下载并查看图片附件，导出 Markdown/HTML/JSON。用户提到 ourschool、ourschool-skill 或 Our School（不分大小写），问“孩子今天有什么作业”“小朋友作业”“明天要交什么”“老师布置了什么”“还有哪些没做完/要订正”，或要登录 ourschool、导入 cURL、搜索作业时使用；不提交作业或发送消息。
 ---
 
 # ourschool-skill
